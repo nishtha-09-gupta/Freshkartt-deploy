@@ -17,6 +17,7 @@ import SellerLayout from './pages/seller/SellerLayout';
 import AddProduct from './pages/seller/AddProduct';
 import ProductList from './pages/seller/ProductList';
 import Orders from './pages/seller/Orders';
+import Overview from './pages/seller/Overview';
 import Loading from './components/Loading';
 // import ComingSoon from './pages/ComingSoon'; 
 import Refund from "./pages/Refund";
@@ -70,7 +71,8 @@ const App = () => {
           <Route path='/my-orders' element={<MyOrders/>} />
           <Route path='/loader' element={<Loading/>} />
           <Route path='/seller' element={isSeller ? <SellerLayout/> : <SellerLogin/>}>
-            <Route index element={isSeller ? <AddProduct/> : null} />
+            <Route index element={isSeller ? <Overview/> : null} />
+            <Route path='add-product' element={<AddProduct/>} />
             <Route path='product-list' element={<ProductList/>} />
             <Route path='orders' element={<Orders/>} />
           </Route>
