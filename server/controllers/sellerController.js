@@ -71,7 +71,7 @@ export const getSellerDashboard = async (req, res) => {
             ]),
             Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
             Order.aggregate([{ $group: { _id: '$paymentType', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
-            Order.aggregate([{ $group: { _id: { $switch: { branches: [{ case: '$isPaid', then: 'Paid' }, { case: { $eq: ['$paymentType', 'COD'] }, then: 'COD · Due on delivery' }], default: 'Unpaid online' } }, count: { $sum: 1 } } }]),
+            Order.aggregate([{ $match: { paymentType: { $ne: 'COD' } } }, { $group: { _id: { $cond: ['$isPaid', 'Paid', 'Unpaid online'] }, count: { $sum: 1 } } }]),
             Order.aggregate([
                 { $match: { ...revenueEligible, createdAt: { $gte: start, $lte: end } } },
                 { $unwind: '$items' },
@@ -133,10 +133,6 @@ export const getSellerOrders = async (req, res) => {
             filter.isPaid = false;
             if (paymentType === 'COD') filter._id = { $in: [] };
             else if (!paymentType) filter.paymentType = { $ne: 'COD' };
-        }
-        if (paymentStatus === 'cod') {
-            if (paymentType === 'Online') filter._id = { $in: [] };
-            else { filter.paymentType = 'COD'; filter.isPaid = false; }
         }
         if (amountRange === 'LOW') filter.amount = { $lte: 500 };
         if (amountRange === 'MID') filter.amount = { $gt: 500, $lte: 2000 };
