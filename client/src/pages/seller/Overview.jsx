@@ -2,6 +2,7 @@ import { createElement, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Boxes, CircleDollarSign, PackageCheck, PackageX, RefreshCw, ShoppingBag, Truck } from 'lucide-react'
 import { useAppContext } from '../../context/AppContext'
+import toast from 'react-hot-toast'
 
 const money = (value, currency) => `${currency}${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 const dateLabel = (date, unit) => new Intl.DateTimeFormat('en-IN', unit === 'hour' ? { hour: 'numeric' } : unit === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }).format(new Date(date))
@@ -47,6 +48,7 @@ const Overview = () => {
     const [recentOrders, setRecentOrders] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [updatingOrderId, setUpdatingOrderId] = useState('')
 
     const load = useCallback(async () => {
         setLoading(true); setError('')
@@ -66,6 +68,18 @@ const Overview = () => {
     }, [axios, from, period, to])
 
     useEffect(() => { if (period !== 'custom' || (from && to)) load() }, [period, from, to, load])
+
+    const markDelivered = async (order) => {
+        setUpdatingOrderId(order._id)
+        try {
+            const { data } = await axios.patch(`/api/seller/orders/${order._id}/delivered`)
+            if (!data.success) throw new Error(data.message || 'Unable to update order.')
+            await load()
+            toast.success(data.message)
+        } catch (requestError) {
+            toast.error(requestError.response?.data?.message || requestError.message || 'Unable to update order.')
+        } finally { setUpdatingOrderId('') }
+    }
 
     const overview = dashboard?.overview
     const analytics = dashboard?.analytics
@@ -124,7 +138,7 @@ const Overview = () => {
 
             <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4"><div><h2 className="font-semibold text-gray-900">Recent orders</h2><p className="mt-1 text-xs text-gray-500">Latest customer orders</p></div><Link to="/seller/orders" className="text-sm font-semibold text-primary hover:underline">View all orders</Link></div>
-                {recentOrders.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-3">Order</th><th className="px-5 py-3">Customer</th><th className="px-5 py-3">Products</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Payment</th><th className="px-5 py-3">Date / status</th></tr></thead><tbody>{recentOrders.map(order => <tr key={order._id} className="border-t border-gray-100"><td className="px-5 py-4 font-medium text-gray-800">#{order._id.slice(-7).toUpperCase()}</td><td className="px-5 py-4">{[order.address?.firstName, order.address?.lastName].filter(Boolean).join(' ') || 'Customer'}</td><td className="max-w-56 px-5 py-4 text-gray-600">{order.items?.map(item => item.product?.name || 'Deleted product').join(', ') || 'No items'}</td><td className="px-5 py-4 font-medium">{money(order.amount, currency)}</td><td className="px-5 py-4">{order.paymentType === 'COD' ? 'COD' : `${order.paymentType} · ${order.isPaid ? 'Paid' : 'Unpaid'}`}</td><td className="px-5 py-4"><span>{new Date(order.createdAt).toLocaleDateString()}</span><span className="ml-2 rounded-full bg-emerald-50 px-2 py-1 text-xs text-primary">{order.status || 'Order Placed'}</span></td></tr>)}</tbody></table></div> : <div className="px-5 py-12 text-center text-sm text-gray-500"><Truck className="mx-auto mb-2 text-gray-400" size={22} />No orders yet. New orders will appear here.</div>}
+                {recentOrders.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-3">Order</th><th className="px-5 py-3">Customer</th><th className="px-5 py-3">Products</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Payment</th><th className="px-5 py-3">Date / status</th></tr></thead><tbody>{recentOrders.map(order => <tr key={order._id} className="border-t border-gray-100"><td className="px-5 py-4 font-medium text-gray-800">#{order._id.slice(-7).toUpperCase()}</td><td className="px-5 py-4">{[order.address?.firstName, order.address?.lastName].filter(Boolean).join(' ') || 'Customer'}</td><td className="max-w-56 px-5 py-4 text-gray-600">{order.items?.map(item => item.product?.name || 'Deleted product').join(', ') || 'No items'}</td><td className="px-5 py-4 font-medium">{money(order.amount, currency)}</td><td className="px-5 py-4">{order.paymentType === 'COD' ? 'COD' : `${order.paymentType} · ${order.isPaid ? 'Paid' : 'Unpaid'}`}</td><td className="px-5 py-4"><span>{new Date(order.createdAt).toLocaleDateString()}</span><span className="ml-2 rounded-full bg-emerald-50 px-2 py-1 text-xs text-primary">{order.status || 'Order Placed'}</span>{order.status === 'Order Placed' && (order.paymentType === 'COD' || order.isPaid) && <button disabled={updatingOrderId === order._id} onClick={() => markDelivered(order)} className="ml-2 text-xs font-semibold text-primary underline disabled:opacity-50">{updatingOrderId === order._id ? 'Updating…' : 'Mark delivered'}</button>}</td></tr>)}</tbody></table></div> : <div className="px-5 py-12 text-center text-sm text-gray-500"><Truck className="mx-auto mb-2 text-gray-400" size={22} />No orders yet. New orders will appear here.</div>}
             </section>
         </>}
     </div>

@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import Address from '../models/Address.js';
@@ -167,6 +168,30 @@ export const getSellerOrders = async (req, res) => {
     } catch (error) {
         console.error(`Seller order query failed: ${error.message}`);
         res.status(500).json({ success: false, message: 'Unable to load orders.' });
+    }
+};
+
+export const markOrderDelivered = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isValidObjectId(id)) return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+
+        const order = await Order.findById(id).select('status paymentType isPaid').lean();
+        if (!order) return res.status(404).json({ success: false, message: 'Order not found.' });
+        if (order.status === 'Delivered') return res.json({ success: true, message: 'Order is already delivered.', status: order.status });
+        if (order.status !== 'Order Placed') return res.status(409).json({ success: false, message: 'Only orders marked Order Placed can be marked delivered.' });
+        if (order.paymentType === 'Online' && !order.isPaid) return res.status(409).json({ success: false, message: 'Online payment must be confirmed before marking the order delivered.' });
+
+        const updated = await Order.findOneAndUpdate(
+            { _id: id, status: 'Order Placed', $or: [{ paymentType: 'COD' }, { isPaid: true }] },
+            { $set: { status: 'Delivered' } },
+            { new: true, runValidators: true },
+        ).select('status paymentType isPaid').lean();
+        if (!updated) return res.status(409).json({ success: false, message: 'Order changed while updating. Refresh and try again.' });
+        return res.json({ success: true, message: 'Order marked delivered.', status: updated.status });
+    } catch (error) {
+        console.error(`Order delivery status update failed: ${error.message}`);
+        return res.status(500).json({ success: false, message: 'Unable to update order status.' });
     }
 };
 
