@@ -32,7 +32,7 @@ const Navbar = () => {
 
   useEffect(() => {
     if (searchQuery.length > 0) navigate('/products')
-  }, [searchQuery])
+  }, [searchQuery, navigate])
 
   return (
     <nav className="flex items-center justify-between px-6 md:px-16 lg:px-24 xl:px-32 py-4 bg-[#e8f7f2] shadow-md rounded-b-2xl relative z-50 transition-all">

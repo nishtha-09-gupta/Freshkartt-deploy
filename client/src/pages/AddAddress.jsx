@@ -17,6 +17,7 @@ const InputField = ({ type, placeholder, name, handleChange, address }) => (
 
 const AddAddress = () => {
   const { axios, user, navigate } = useAppContext()
+  const [isSaving, setIsSaving] = useState(false)
 
   const [address, setAddress] = useState({
     firstName: '',
@@ -37,22 +38,26 @@ const AddAddress = () => {
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
+    if (isSaving) return
+    setIsSaving(true)
     try {
       const { data } = await axios.post('/api/address/add', { address })
       if (data.success) {
         toast.success(data.message)
-        navigate('/cart')
+        navigate('/cart', { state: { newAddress: data.address } })
       } else {
         toast.error(data.message)
       }
     } catch (error) {
       toast.error(error.message)
+    } finally {
+      setIsSaving(false)
     }
   }
 
   useEffect(() => {
     if (!user) navigate('/cart')
-  }, [])
+  }, [navigate, user])
 
   return (
     <div className="mt-16 pb-16 px-4 md:px-10">
@@ -84,8 +89,8 @@ const AddAddress = () => {
 
             <InputField handleChange={handleChange} address={address} name="phone" type="text" placeholder="Phone" />
 
-            <button className="w-full mt-6 bg-primary text-white py-3 rounded-lg font-semibold hover:bg-primary-dull transition uppercase shadow-sm">
-              Save Address
+            <button disabled={isSaving} className="w-full mt-6 bg-primary text-white py-3 rounded-lg font-semibold hover:bg-primary-dull transition uppercase shadow-sm disabled:cursor-wait disabled:opacity-70">
+              {isSaving ? 'Saving…' : 'Save Address'}
             </button>
           </form>
         </div>

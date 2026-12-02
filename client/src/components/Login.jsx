@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { useLocation } from 'react-router-dom';
 
 const Login = () => {
-  const { setShowUserLogin, setUser, axios, navigate } = useAppContext();
+  const { setShowUserLogin, setAuthenticatedSession, axios, navigate } = useAppContext();
   const location = useLocation();
 
   const [state, setState] = React.useState("login");
@@ -12,15 +12,18 @@ const Login = () => {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [isDemoLoading, setIsDemoLoading] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleAuthSuccess = (user) => {
-    setUser(user);
+    setAuthenticatedSession(user);
     setShowUserLogin(false);
     navigate(`${location.pathname}${location.search}${location.hash}`);
   };
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { data } = await axios.post(`/api/user/${state}`, {
         name, email, password
@@ -32,6 +35,8 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -127,8 +132,8 @@ const Login = () => {
           </p>
         )}
 
-        <button className="bg-primary hover:bg-primary-dull transition-all text-white w-full py-3 rounded-lg text-sm font-semibold">
-          {state === "register" ? "Create Account" : "Login"}
+        <button disabled={isSubmitting} className="bg-primary hover:bg-primary-dull transition-all text-white w-full py-3 rounded-lg text-sm font-semibold disabled:cursor-wait disabled:opacity-70">
+          {isSubmitting ? "Please wait…" : state === "register" ? "Create Account" : "Login"}
         </button>
 
         {state === "login" && (

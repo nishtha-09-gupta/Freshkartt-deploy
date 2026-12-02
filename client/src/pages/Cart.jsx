@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { assets } from "../assets/assets";
 import toast from "react-hot-toast";
 import { getProductImageUrl } from "../utils/productImage";
+import { useLocation } from "react-router-dom";
 
 const Cart = () => {
+  const location = useLocation()
   const {
     products,
     currency,
@@ -21,35 +23,29 @@ const Cart = () => {
     setShowUserLogin,
   } = useAppContext();
 
-  const [cartArray, setCartArray] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [showAddress, setShowAddress] = useState(false);
-  const [selectedAddress, setSelectedAddress] = useState(null);
+  const [selectedAddress, setSelectedAddress] = useState(location.state?.newAddress || null);
   const [paymentOption, setPaymentOption] = useState("COD");
 
-  const getCart = () => {
-    let tempArray = [];
-    for (const key in cartItems) {
-      const product = products.find((item) => item._id === key);
-      product.quantity = cartItems[key];
-      tempArray.push(product);
-    }
-    setCartArray(tempArray);
-  };
+  const cartArray = useMemo(() => Object.entries(cartItems || {}).flatMap(([id, quantity]) => {
+    const product = products.find((item) => item._id === id);
+    return product && quantity > 0 ? [{ ...product, quantity }] : [];
+  }), [products, cartItems]);
 
-  const getUserAddress = async () => {
+  const getUserAddress = useCallback(async () => {
     try {
       const { data } = await axios.get("/api/address/get");
       if (data.success) {
         setAddresses(data.addresses);
-        if (data.addresses.length > 0) setSelectedAddress(data.addresses[0]);
+        if (data.addresses.length > 0) setSelectedAddress((current) => current || data.addresses[0]);
       } else {
         toast.error(data.message);
       }
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [axios]);
 
   const placeOrder = async () => {
     try {
@@ -86,12 +82,8 @@ const Cart = () => {
   };
 
   useEffect(() => {
-    if (products.length > 0 && cartItems) getCart();
-  }, [products, cartItems]);
-
-  useEffect(() => {
     if (user && !isDemoCatalog) getUserAddress();
-  }, [user, isDemoCatalog]);
+  }, [user, isDemoCatalog, getUserAddress]);
 
   if (!products.length || !cartItems) return null;
 

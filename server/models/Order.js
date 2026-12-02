@@ -13,6 +13,9 @@ const orderSchema = new mongoose.Schema({
     isPaid: {type: Boolean, required: true, default: false},
 },{ timestamps: true })
 
+orderSchema.index({userId: 1, createdAt: -1})
+orderSchema.index({createdAt: -1})
+
 const Order = mongoose.models.order || mongoose.model('order', orderSchema)
 
 export default Order

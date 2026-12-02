@@ -10,11 +10,9 @@ const Loading = () => {
 
   useEffect(() => {
     if (nextUrl) {
-      setTimeout(() => {
-        navigate(`/${nextUrl}`);
-      }, 2000);
+      navigate(`/${nextUrl}`);
     }
-  }, [nextUrl]);
+  }, [nextUrl, navigate]);
 
   return (
     <div className="flex justify-center items-center h-screen bg-white">

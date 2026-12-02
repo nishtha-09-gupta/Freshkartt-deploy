@@ -21,7 +21,12 @@ const sendAuthResponse = (res, user, options = {}) => {
     return res.json({
         success: true,
         ...(includeToken && {token}),
-        user: {email: user.email, name: user.name},
+        user: {
+            _id: user._id,
+            email: user.email,
+            name: user.name,
+            cartItems: user.cartItems || {},
+        },
         ...(message && {message})
     })
 }
@@ -57,17 +62,15 @@ export const register = async (req, res)=>{
             return res.json({success: false, message: 'Missing Details'})
         }
 
-        const existingUser = await User.findOne({email})
-
-        if(existingUser)
-            return res.json({success: false, message: 'User already exists'})
-
         const hashedPassword = await bcrypt.hash(password, 10)
 
         const user = await User.create({name, email, password: hashedPassword})
 
         return sendAuthResponse(res, user)
     } catch (error) {
+        if (error.code === 11000) {
+            return res.json({success: false, message: 'User already exists'})
+        }
         console.log(error.message);
         res.json({ success: false, message: error.message });
     }

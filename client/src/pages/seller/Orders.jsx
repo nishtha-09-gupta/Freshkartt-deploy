@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import { assets } from '../../assets/assets'
 import toast from 'react-hot-toast'
@@ -14,7 +14,7 @@ const Orders = () => {
     const [priceType, setPriceType] = useState('')
     const [showFilter, setShowFilter] = useState(false)
 
-    const fetchOrders = async () => {
+    const fetchOrders = useCallback(async () => {
         try {
             const { data } = await axios.get('/api/order/seller')
             if (data.success) {
@@ -25,11 +25,11 @@ const Orders = () => {
         } catch (error) {
             toast.error(error.message)
         }
-    }
+    }, [axios])
 
     useEffect(() => {
         fetchOrders()
-    }, [])
+    }, [fetchOrders])
 
     const filteredOrders = orders.filter(order => {
         const price = order.amount || 0

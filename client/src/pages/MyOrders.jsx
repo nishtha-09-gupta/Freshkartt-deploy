@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useAppContext } from '../context/AppContext'
 import { getProductImageUrl } from '../utils/productImage'
 
@@ -7,7 +7,7 @@ const MyOrders = () => {
   const [openOrder, setOpenOrder] = useState(null)
   const { currency, axios, user } = useAppContext()
 
-  const fetchMyOrders = async () => {
+  const fetchMyOrders = useCallback(async () => {
     try {
       const { data } = await axios.get('/api/order/user')
       if (data.success) {
@@ -16,13 +16,13 @@ const MyOrders = () => {
     } catch (error) {
       console.log(error)
     }
-  }
+  }, [axios])
 
   useEffect(() => {
     if (user) {
       fetchMyOrders()
     }
-  }, [user])
+  }, [user, fetchMyOrders])
 
   return (
     <div className="mt-16 pb-16">

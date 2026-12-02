@@ -1,10 +1,31 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import axios from "axios";
 
 axios.defaults.withCredentials = true;
 axios.defaults.baseURL = import.meta.env.VITE_BACKEND_URL;
+
+if (import.meta.env.DEV && !axios.__freshKartTimingInstalled) {
+    axios.interceptors.request.use((config) => {
+        config.metadata = { startedAt: performance.now() };
+        return config;
+    });
+    axios.interceptors.response.use((response) => {
+        const { config, status } = response;
+        const elapsed = Math.round(performance.now() - config.metadata.startedAt);
+        console.debug(`[api] ${config.method?.toUpperCase()} ${config.url} ${status} ${elapsed}ms`);
+        return response;
+    }, (error) => {
+        const { config } = error;
+        if (config?.metadata?.startedAt) {
+            const elapsed = Math.round(performance.now() - config.metadata.startedAt);
+            console.debug(`[api] ${config.method?.toUpperCase()} ${config.url} ${error.response?.status || 'ERR'} ${elapsed}ms`);
+        }
+        return Promise.reject(error);
+    });
+    axios.__freshKartTimingInstalled = true;
+}
 
 export const AppContext = createContext();
 
@@ -22,38 +43,30 @@ export const AppContextProvider = ({children})=>{
 
     const [cartItems, setCartItems] = useState({})
     const [searchQuery, setSearchQuery] = useState('')
+    const skipCartSyncRef = useRef(false)
 
-  // Seller Status
-  const fetchSeller = async ()=>{
-    try {
-        const {data} = await axios.get('/api/seller/is-auth');
-        if(data.success){
-            setIsSeller(true)
-        }else{
-            setIsSeller(false)
-        }
-    } catch {
-        setIsSeller(false)
-    }
-  }
+    const setAuthenticatedSession = useCallback((authenticatedUser) => {
+        skipCartSyncRef.current = true
+        setUser(authenticatedUser)
+        setCartItems(authenticatedUser.cartItems || {})
+    }, [setUser, setCartItems])
 
     // Fetch User Auth Status , User Data and Cart Items
-const fetchUser = async ()=>{
+const fetchUser = useCallback(async ()=>{
     try {
         const {data} = await axios.get('api/user/is-auth');
         if (data.success){
-            setUser(data.user)
-            setCartItems(data.user.cartItems)
+            setAuthenticatedSession(data.user)
         }
     } catch {
         setUser(null)
     }
-}
+}, [setAuthenticatedSession])
 
 
 
     //all products 
-    const fetchProducts = async ()=>{
+    const fetchProducts = useCallback(async ()=>{
         setProductsStatus('loading')
         setProductsError('')
         try {
@@ -73,7 +86,7 @@ const fetchUser = async ()=>{
             setProductsStatus('error')
             toast.error(message)
         }
-    }
+    }, [])
 
 
 const addToCart = (itemId)=>{
@@ -133,9 +146,8 @@ const getCartAmount = () =>{
 
     useEffect(()=>{
         fetchUser()
-        fetchSeller()
         fetchProducts()
-    },[])
+    },[fetchUser, fetchProducts])
 
     // Update Database Cart Items
     useEffect(()=>{
@@ -151,11 +163,15 @@ const getCartAmount = () =>{
         }
 
         if(user){
+            if (skipCartSyncRef.current) {
+                skipCartSyncRef.current = false
+                return
+            }
             updateCart()
         }
-    },[cartItems])
+    },[cartItems, user])
 
-    const value = {navigate, user, setUser, setIsSeller, isSeller,
+    const value = {navigate, user, setUser, setAuthenticatedSession, setIsSeller, isSeller,
         showUserLogin, setShowUserLogin, products, productsStatus, productsError, currency, addToCart, updateCartItem, removeFromCart, cartItems, searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, setCartItems
     }
 

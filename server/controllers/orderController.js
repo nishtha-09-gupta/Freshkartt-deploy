@@ -11,10 +11,12 @@ export const placeOrderCOD = async (req, res)=>{
             return res.json({success: false, message: "Invalid data"})
         }
        
-        let amount = await items.reduce(async (acc, item)=>{
-            const product = await Product.findById(item.product);
-            return (await acc) + product.offerPrice * item.quantity;
-        }, 0)
+        const products = await Promise.all(items.map((item) => (
+            Product.findById(item.product).select('offerPrice')
+        )))
+        let amount = products.reduce((sum, product, index) => (
+            sum + product.offerPrice * items[index].quantity
+        ), 0)
 
         // Tax Charge (2%)
         amount += Math.floor(amount * 0.02);
@@ -43,18 +45,15 @@ export const placeOrderStripe = async (req, res)=>{
             return res.json({success: false, message: "Invalid data"})
         }
 
-        let productData = [];
-
-        
-        let amount = await items.reduce(async (acc, item)=>{
-            const product = await Product.findById(item.product);
-            productData.push({
-                name: product.name,
-                price: product.offerPrice,
-                quantity: item.quantity,
-            });
-            return (await acc) + product.offerPrice * item.quantity;
-        }, 0)
+        const products = await Promise.all(items.map((item) => (
+            Product.findById(item.product).select('name offerPrice')
+        )))
+        const productData = products.map((product, index) => ({
+            name: product.name,
+            price: product.offerPrice,
+            quantity: items[index].quantity,
+        }))
+        let amount = productData.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
         // Tax Charge (2%)
         amount += Math.floor(amount * 0.02);

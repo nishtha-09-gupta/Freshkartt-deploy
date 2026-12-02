@@ -16,7 +16,12 @@ import { stripeWebhooks } from './controllers/orderController.js';
 const app = express();
 const port = process.env.PORT || 4000;
 
-await connectDB()
+try {
+    await connectDB()
+} catch (error) {
+    console.error(`MongoDB connection failed; API startup stopped: ${error.message}`)
+    process.exit(1)
+}
 await connectCloudinary()
 
 //for allowing multiple origins
@@ -29,6 +34,17 @@ app.post('/stripe', express.raw({type: 'application/json'}), stripeWebhooks)
 app.use(cors({origin: allowedOrigins, credentials: true}));
 app.use(cookieParser());
 app.use(express.json());
+
+if (process.env.NODE_ENV !== 'production') {
+    app.use((req, res, next) => {
+        const startedAt = performance.now()
+        res.once('finish', () => {
+            const elapsed = Math.round(performance.now() - startedAt)
+            console.debug(`[api] ${req.method} ${req.path} ${res.statusCode} ${elapsed}ms`)
+        })
+        next()
+    })
+}
 
 
 app.get('/', (req, res) => res.send("API is Working"));

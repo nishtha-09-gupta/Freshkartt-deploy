@@ -32,12 +32,12 @@ const SellerLogin = () => {
         } else {
           setIsSeller(false);
         }
-      } catch (error) {
+      } catch {
         setIsSeller(false);
       }
     };
     checkAuth();
-  }, []);
+  }, [axios, navigate, setIsSeller]);
 
   if (isSeller) return null;
 
