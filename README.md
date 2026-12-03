@@ -1,268 +1,315 @@
-# FreshKart
+# FreshKartt
 
-FreshKart is a MERN grocery-shopping application with a customer storefront and a seller workspace. Customers can browse and search a MongoDB-backed catalog, save delivery addresses, manage a cart, and place Cash on Delivery or Stripe Checkout orders. Sellers can add products, manage availability, and review orders.
+FreshKartt is a full-stack grocery shopping application built with MongoDB, Express, React, and Node.js. It includes a customer storefront, product and cart flows, COD and Stripe checkout, a seller operations dashboard, and a database-backed coupon system.
 
 ## Contents
 
-- [Features](#features)
+- [Highlights](#highlights)
 - [Technology](#technology)
-- [Project structure](#project-structure)
-- [Application flows](#application-flows)
-- [Run locally](#run-locally)
-- [Configuration](#configuration)
-- [Customer and seller routes](#customer-and-seller-routes)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Environment configuration](#environment-configuration)
+- [Customer experience](#customer-experience)
+- [Seller and coupon management](#seller-and-coupon-management)
+- [Routes](#routes)
 - [API reference](#api-reference)
-- [Data models and indexes](#data-models-and-indexes)
-- [Catalog seed script](#catalog-seed-script)
-- [Checks and performance diagnostics](#checks-and-performance-diagnostics)
+- [Data models](#data-models)
+- [Seed scripts](#seed-scripts)
+- [Development commands and checks](#development-commands-and-checks)
 - [Deployment notes](#deployment-notes)
 
-## Features
+## Highlights
 
 ### Customer storefront
 
-- Browse all products or filter by category.
-- Search the catalog and view product details and images.
-- Register, sign in, and keep a session in an HTTP-only JWT cookie.
-- Save and select delivery addresses.
-- Add products to the cart, change quantities, and persist the cart for signed-in customers.
-- Place COD orders or start a Stripe Checkout session.
-- View eligible orders on the My Orders page.
+- Browse the live product catalog, explore categories, search products, and view product details.
+- Use FreshKartt product images and Cloudinary-hosted seller uploads.
+- Create an account, sign in, or use the demo customer flow.
+- Maintain a shopping cart and save delivery addresses.
+- Place Cash on Delivery orders or continue to Stripe Checkout.
+- Review order history and payment status.
+
+### Offers and coupons
+
+- Discover current product discounts and active coupons from the homepage and the Offers & Deals page.
+- Filter deals by catalog category and sort by discount or price.
+- Copy coupon codes or select available coupons from checkout.
+- Validate coupons against the signed-in customer, cart subtotal, product/category restrictions, expiry, and usage rules.
+- Apply one coupon to an order, see its discount in the summary, or remove it before checkout.
+- Revalidate the coupon when cart contents change; checkout and order creation calculate the discount using backend data.
 
 ### Seller workspace
 
-- Sign in with the seller credentials configured for the deployment.
-- Add products and upload product photos through Cloudinary.
-- Change product availability and review placed orders.
+- View store analytics and order activity.
+- Add products and manage catalog availability.
+- Review orders, filter order records, and mark eligible orders as delivered.
+- Create, edit, activate, or deactivate platform coupons and review their usage counts.
 
-### Product catalog
-
-The product list API and MongoDB are the production data source. The repository also contains the original `dummyProducts` catalog and a manually run seed script for importing those records. The seed script is not run by the application at startup.
+Coupon administration is restricted to the configured seller/admin account. Customer and seller sessions use separate HTTP-only JWT cookies.
 
 ## Technology
 
-| Area | Technology |
+| Area | Stack |
 | --- | --- |
 | Frontend | React 19, Vite 6, React Router 7, Tailwind CSS 4 |
-| HTTP and application state | Axios, React Context |
+| UI state and HTTP | React Context, Axios, React Hot Toast |
 | Backend | Node.js, Express 4 |
-| Database | MongoDB Atlas, Mongoose 8 |
-| Customer and seller sessions | JWT in HTTP-only cookies |
-| Password hashing | bcryptjs |
+| Database | MongoDB, Mongoose 8 |
+| Authentication | JWT cookies, bcryptjs password hashing |
 | Product image uploads | Multer and Cloudinary |
-| Online checkout | Stripe Checkout and a Stripe webhook endpoint |
+| Online payments | Stripe Checkout and webhook handling |
 | Deployment configuration | Vercel |
 
-## Project structure
+## Repository layout
 
 ```text
 client/
-  public/                 Public static files and favicon
+  public/                 Static public files
   src/
-    assets/               Logo, icons, category/product images, and sample catalog
-    components/            Shared customer and seller UI
-    context/               Shared product, account, cart, and API state
-    pages/                 Customer and seller route pages
-    utils/                 Product image URL helper
-  index.html
-  vercel.json              Frontend deployment and SPA routing configuration
+    assets/               Brand, product, category, and UI assets
+    components/           Shared storefront, navigation, and seller UI
+    context/              Shared account, catalog, cart, and API state
+    pages/                Customer and seller screens
+    utils/                Frontend helpers, including product images
+  vercel.json             Frontend SPA routing
 server/
-  configs/                 MongoDB, Cloudinary, and Multer setup
-  controllers/             Authentication, catalog, address, cart, and order handlers
-  middlewares/              Customer and seller authorization
-  models/                   Mongoose schemas
-  routes/                   Express API route definitions
-  scripts/                  Manually run maintenance and seed scripts
-  server.js                 Express application startup
-  vercel.json               API deployment configuration
+  configs/                MongoDB, Cloudinary, and upload setup
+  controllers/            Authentication, product, cart, order, and coupon logic
+  middlewares/            Customer and seller authorization
+  models/                 Mongoose data models
+  routes/                 Express API routes
+  scripts/                Optional catalog and coupon seed scripts
+  server.js               API startup and route registration
+  vercel.json             API deployment configuration
 ```
 
-## Application flows
+## Getting started
 
-### Authentication
+### Prerequisites
 
-Registration creates the account, sets the authentication cookie, and returns the authenticated user and cart state. The frontend enters the signed-in state immediately; a second login is not required. Login verifies the password hash and sets the same cookie. Password hashing settings are kept in the backend.
+- A current Node.js LTS release and npm.
+- MongoDB connection string for the backend.
+- Cloudinary credentials to upload product images.
+- Stripe keys and a configured webhook to use online checkout.
 
-The demo-login endpoint is separate from ordinary registration and login. On first use, it creates the configured demo customer and a sample address in MongoDB.
-
-### Cart and addresses
-
-Cart changes update the customer’s local UI immediately and are synchronized through the authenticated cart API. Loading an authenticated session uses the cart returned with the account instead of posting the same cart back to the server.
-
-The address API supports creating and listing saved addresses. The current application does not provide an address-edit endpoint; customers can select a saved address at checkout.
-
-### Orders and payments
-
-COD orders are written through the authenticated order API. Stripe orders create a Checkout session and rely on the `/stripe` webhook route for payment events. The customer return URL passes through `/loader?next=my-orders` before opening the order-history route. Completing a payment requires the configured Stripe credentials and webhook setup.
-
-## Run locally
-
-Use a current Node.js release and npm. Install the dependencies in each application directory:
+Install each app's dependencies:
 
 ```sh
 cd server
 npm install
 ```
 
-In another terminal:
+In a second terminal:
 
 ```sh
 cd client
 npm install
 ```
 
-Create the environment files described in [Configuration](#configuration). Start the backend and frontend in separate terminals:
+Create `server/.env` and `client/.env` as described below. Start the API from `server/`:
 
 ```sh
-# Terminal 1: from server/
 npm start
 ```
 
+Start the frontend from `client/` in another terminal:
+
 ```sh
-# Terminal 2: from client/
 npm run dev
 ```
 
-Vite normally serves the frontend at `http://localhost:5173`. The API defaults to port `4000`; `GET /` returns `API is Working`. The backend connects to MongoDB before it starts listening. If Atlas is unreachable, startup stops with a connection error instead of accepting requests that will sit in Mongoose’s command buffer.
+Vite serves the client at `http://localhost:5173` by default. The API listens on port `4000` unless `PORT` is set. The backend connects to MongoDB before it starts accepting requests.
 
-### Available commands
+## Environment configuration
 
-Run client commands from `client/`:
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Build the frontend into `client/dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
-
-Run server commands from `server/`:
-
-| Command | Purpose |
-| --- | --- |
-| `npm start` | Start the Express API |
-| `npm run server` | Start the API using Nodemon |
-
-Neither package currently defines an automated `test` script.
-
-## Configuration
-
-Keep real credentials in the deployment provider’s secret settings or in the local, ignored `server/.env` file. The current `client/.env` is tracked and contains only public Vite settings; never put secrets in it. Vite embeds `VITE_*` values in browser code.
+Keep private credentials in `server/.env` or the deployment provider's secret settings. Only public settings prefixed with `VITE_` belong in the client environment; Vite embeds them into browser code.
 
 ### `server/.env`
 
-| Variable | Required for | Description |
+| Variable | Used for | Notes |
 | --- | --- | --- |
-| `MONGODB_URI` | Database access | Atlas connection URI; the server appends `/greencart` as the database name. |
-| `JWT_SECRET` | Customer and seller sessions | Private signing secret. |
-| `SELLER_EMAIL` | Seller login | Seller email configured for the deployment. |
-| `SELLER_PASSWORD` | Seller login | Seller password configured for the deployment. |
-| `CLOUDINARY_CLOUD_NAME` | Product image uploads | Cloudinary cloud name. |
-| `CLOUDINARY_API_KEY` | Product image uploads | Cloudinary API key. |
-| `CLOUDINARY_API_SECRET` | Product image uploads | Private Cloudinary API secret. |
-| `STRIPE_SECRET_KEY` | Stripe Checkout | Private Stripe API key. |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook | Signing secret used to verify webhook events. |
-| `PORT` | Optional | API port; defaults to `4000`. |
-| `NODE_ENV` | Optional | Controls production cookie settings and development-only timing logs. |
+| `MONGODB_URI` | Database | MongoDB connection URI. The app appends the `greencart` database name. |
+| `JWT_SECRET` | Customer and seller sessions | Private secret used to sign session tokens. |
+| `SELLER_EMAIL` | Seller/admin sign-in | The single configured platform operator account. |
+| `SELLER_PASSWORD` | Seller/admin sign-in | Keep private; do not commit it. |
+| `CLOUDINARY_CLOUD_NAME` | Product image uploads | Cloudinary account setting. |
+| `CLOUDINARY_API_KEY` | Product image uploads | Cloudinary account setting. |
+| `CLOUDINARY_API_SECRET` | Product image uploads | Private Cloudinary credential. |
+| `STRIPE_SECRET_KEY` | Stripe Checkout | Required for online payment. |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhooks | Used to verify Stripe webhook signatures. |
+| `PORT` | API listener | Optional; defaults to `4000`. |
+| `NODE_ENV` | Runtime behavior | Controls production cookie flags and development diagnostics. |
 
 ### `client/.env`
 
-| Variable | Description |
+```dotenv
+VITE_BACKEND_URL=http://localhost:4000
+VITE_CURRENCY=₹
+```
+
+`VITE_BACKEND_URL` is the API origin. `VITE_CURRENCY` controls the displayed currency symbol.
+
+## Customer experience
+
+### Offers and coupon flow
+
+The homepage includes a coupon preview with live active coupons and copy-code actions. The **Offers & Deals** page (`/offer`) shows active coupons alongside products whose offer price is lower than their regular price. Categories are derived from the current catalog.
+
+At checkout, customers can enter a coupon code or choose from available coupons. The backend checks coupon status and dates, minimum order, maximum discount, product/category eligibility, first-order requirements, customer allowlists, and usage limits. The server repeats validation and calculates the discount when it creates the order. Coupon usage is reserved during order creation and released when order/session creation fails or an online payment fails. Discounts do not stack.
+
+### Cart, addresses, and orders
+
+Signed-in customer cart changes are synchronized with the backend. The cart summary shows subtotal, coupon savings, shipping, tax, and total. Customers can add and select saved delivery addresses. The current address API supports adding and listing addresses; it does not include address editing or deletion.
+
+COD orders are created through the order API. Online orders use Stripe Checkout; Stripe webhooks update payment state and clear the customer's cart after successful payment. The return page routes customers to their order history.
+
+### Demo catalog
+
+If the live product API is unavailable, the frontend can use its bundled sample catalog for development. The UI labels this as demo data, keeps cart changes local, and disables checkout. Demo products are not live inventory.
+
+## Seller and coupon management
+
+The seller area is available at `/seller` after authentication with the credentials configured in `server/.env`. The dashboard includes store/order analytics, product management, order management, and a **Coupons** page.
+
+Coupon fields include code, description, flat or percentage discount, minimum order value, optional maximum discount, start/expiry dates, total and per-customer usage limits, category and product restrictions, eligible customer IDs, first-order-only status, and activation status. Leave category and product restrictions empty to make a coupon broadly applicable. Coupon creation and updates are protected by seller authorization; regular customers cannot manage coupons.
+
+## Routes
+
+### Customer routes
+
+| Path | Screen |
 | --- | --- |
-| `VITE_BACKEND_URL` | Backend origin, typically `http://localhost:4000` for local development. |
-| `VITE_CURRENCY` | Currency symbol displayed for product and order prices. |
-
-Only public configuration belongs in `client/.env`. Never put database, JWT, Cloudinary, seller, or Stripe secrets there.
-
-## Customer and seller routes
-
-| Path | Purpose |
-| --- | --- |
-| `/` and `/home` | Customer home page |
-| `/products` | Product catalog, search, filtering, and pagination |
-| `/products/:category` | Products in one category |
+| `/` and `/home` | Homepage, categories, coupons, and featured products |
+| `/products` | Product catalog |
+| `/products/:category` | Products in a category |
 | `/products/:category/:id` | Product details |
-| `/offer` | Products with a current lower offer price |
-| `/bestSeller` | Current in-stock product selection |
-| `/cart` | Cart and checkout options |
+| `/offer` | Offers, coupons, and discounted products |
+| `/bestSeller` | In-stock product selection |
+| `/cart` | Cart, coupons, and checkout |
 | `/add-address` | Add a delivery address |
 | `/my-orders` | Customer order history |
 | `/contact`, `/faq`, `/refund` | Customer information pages |
 | `/loader?next=my-orders` | Stripe return transition to order history |
-| `/seller` | Seller login or seller dashboard |
-| `/seller/product-list` | Seller product and stock management |
-| `/seller/orders` | Seller order list |
+
+### Seller routes
+
+| Path | Screen |
+| --- | --- |
+| `/seller` | Seller login or dashboard overview |
+| `/seller/add-product` | Add a product |
+| `/seller/product-list` | Product and stock management |
+| `/seller/orders` | Order management |
+| `/seller/coupons` | Platform coupon management |
 
 ## API reference
 
-Endpoints are relative to the API origin. Customer and seller protected endpoints require their respective HTTP-only cookies; Axios sends credentials with requests.
+Endpoints are relative to the backend origin. Protected customer endpoints require the customer cookie; seller endpoints require the seller cookie. The frontend Axios client sends credentials with API requests.
+
+### Customer and catalog APIs
 
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/user/register` | Public | Register a customer and establish a session. |
-| `POST` | `/api/user/login` | Public | Verify credentials and establish a session. |
-| `GET` | `/api/user/is-auth` | Customer | Return the current customer and cart state. |
+| `POST` | `/api/user/register` | Public | Register a customer and start a session. |
+| `POST` | `/api/user/login` | Public | Authenticate a customer. |
+| `GET` | `/api/user/is-auth` | Customer | Read the current customer session. |
 | `GET` | `/api/user/logout` | Customer | Clear the customer session. |
-| `POST` | `/api/auth/demo-login` | Public | Sign in as the demo customer; creates its account/address on first use. |
-| `POST` | `/api/seller/login` | Public | Verify configured seller credentials. |
-| `GET` | `/api/seller/is-auth` | Seller | Check seller authorization. |
-| `GET` | `/api/seller/logout` | Public | Clear the seller session. |
-| `GET` | `/api/product/list` | Public | List catalog products. |
-| `GET` | `/api/product/id` | Public | Fetch a product by ID; the current controller reads `id` from the request body. |
-| `POST` | `/api/product/add` | Seller | Upload product images and create a product. |
-| `POST` | `/api/product/stock` | Seller | Update product availability. |
-| `POST` | `/api/cart/update` | Customer | Persist the customer’s cart. |
-| `POST` | `/api/address/add` | Customer | Save a delivery address. |
+| `POST` | `/api/auth/demo-login` | Public | Sign in as the demo customer. |
+| `GET` | `/api/product/list` | Public | Read catalog products. |
+| `GET` | `/api/product/id` | Public | Fetch a product by ID. |
+| `POST` | `/api/product/add` | Seller | Upload images and add a product. |
+| `POST` | `/api/product/stock` | Seller | Change product availability. |
+| `POST` | `/api/cart/update` | Customer | Persist cart quantities. |
+| `POST` | `/api/address/add` | Customer | Add a delivery address. |
 | `GET` | `/api/address/get` | Customer | List saved delivery addresses. |
-| `POST` | `/api/order/cod` | Customer | Place a Cash on Delivery order. |
-| `POST` | `/api/order/stripe` | Customer | Create an online Checkout session. |
-| `GET` | `/api/order/user` | Customer | List eligible orders for the signed-in customer. |
-| `GET` | `/api/order/seller` | Seller | List eligible orders in the seller workspace. |
-| `POST` | `/stripe` | Stripe | Receive and verify Stripe webhook events. |
+| `GET` | `/api/coupon` | Public | List currently active coupons. |
+| `POST` | `/api/coupon/validate` | Customer | Validate a coupon against cart items. |
+| `POST` | `/api/order/cod` | Customer | Revalidate and place a COD order. |
+| `POST` | `/api/order/stripe` | Customer | Revalidate and create a Stripe Checkout session. |
+| `GET` | `/api/order/user` | Customer | List the signed-in customer's eligible orders. |
+| `POST` | `/stripe` | Stripe | Verify and process Stripe webhook events. |
 
-The current address API supports add and list operations only; there is no address update route.
+### Seller APIs
 
-## Data models and indexes
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/seller/login` | Public | Authenticate the configured platform operator. |
+| `GET` | `/api/seller/is-auth` | Seller | Check seller authorization. |
+| `GET` | `/api/seller/logout` | Public | Clear the seller cookie. |
+| `GET` | `/api/seller/dashboard` | Seller | Read store analytics. |
+| `GET` | `/api/seller/products` | Seller | Search and filter catalog products. |
+| `GET` | `/api/seller/orders` | Seller | Search and filter orders. |
+| `PATCH` | `/api/seller/orders/:id/delivered` | Seller | Mark an eligible order delivered. |
+| `GET` | `/api/order/seller` | Seller | List eligible orders. |
+| `GET` | `/api/coupon/manage` | Seller | List coupons and usage counts. |
+| `POST` | `/api/coupon/manage` | Seller | Create a coupon. |
+| `PUT` | `/api/coupon/manage/:id` | Seller | Update or activate/deactivate a coupon. |
 
-The backend models are in `server/models/`:
+## Data models
 
-| Model | Stored information |
+| Model | Main fields |
 | --- | --- |
-| `User` | Name, unique email, password hash, and cart item quantities. |
-| `Product` | Name, description, prices, image URLs, category, and availability. |
+| `User` | Name, unique email, password hash, and cart quantities. |
+| `Product` | Name, description, regular and offer prices, image URLs, category, and stock status. |
 | `Address` | Customer ID and delivery contact/address fields. |
-| `Order` | Customer, product quantities, total, address, payment type, status, and timestamps. |
+| `Order` | Customer, product quantities, amount, coupon code/discount, address, payment type/status, and timestamps. |
+| `Coupon` | Unique code, discount rules, eligibility restrictions, active dates/status, and usage limits/count. |
 
-Current schema indexes include the unique user email index, an address `userId` index, and order indexes on `(userId, createdAt)` and `createdAt`. Mongoose initializes model indexes when the database connection is available.
+Mongoose schemas are in `server/models/`. Orders are indexed by customer and creation date, and customer email is unique.
 
-## Catalog seed script
+## Seed scripts
 
-`server/scripts/seedDummyProducts.js` reuses the `dummyProducts` array from `client/src/assets/assets.js` and maps its fields to the backend Product schema. It never runs automatically when the server starts.
+Seed scripts are manual operations; the API does not run them on startup. Review the dry-run output before applying changes to a database.
 
-From `server/`, inspect the default dry-run plan first:
+### Sample coupons
+
+`server/scripts/seedCoupons.js` defines three starter examples: `WELCOME50`, `FRESH100`, and `FAMILY200`. Existing coupon records are preserved when the script runs.
+
+From `server/`:
+
+```sh
+node scripts/seedCoupons.js
+node scripts/seedCoupons.js --apply
+```
+
+The first command prints the coupons without writing to MongoDB. The second inserts only missing codes.
+
+### Sample product catalog
+
+`server/scripts/seedDummyProducts.js` imports the bundled sample product catalog from the frontend assets. It uses deterministic IDs and inserts missing products without overwriting existing records. Install client dependencies first because the script uses Vite to resolve bundled product images.
+
+From `server/`:
 
 ```sh
 node scripts/seedDummyProducts.js
-```
-
-The dry run connects to the configured database to identify records that match deterministic IDs but does not write records. After reviewing the output, run with `--apply` to insert missing products only:
-
-```sh
 node scripts/seedDummyProducts.js --apply
 ```
 
-The script uses `$setOnInsert`, so it does not overwrite matching products. Install client dependencies before running it because it loads the existing client catalog and bundled image paths.
+## Development commands and checks
 
-## Checks and performance diagnostics
+Run client commands from `client/`:
 
-The client provides production build and lint commands above. There is no automated test suite defined in either package. Backend JavaScript files can be syntax-checked with Node’s `--check` option.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Vite development server. |
+| `npm run build` | Create the production build in `client/dist/`. |
+| `npm run preview` | Preview the production build locally. |
+| `npm run lint` | Run ESLint. |
 
-When `NODE_ENV` is not `production`, the API logs method, path, status, and response time. MongoDB command monitoring logs command names and durations. These logs do not include request bodies. Development API timing is also logged by the frontend Axios client. These diagnostics are disabled for production requests.
+Run server commands from `server/`:
+
+| Command | Description |
+| --- | --- |
+| `npm start` | Start the Express API. |
+| `npm run server` | Start the API with Nodemon. |
+
+Neither package currently defines an automated test script. Backend JavaScript files can be syntax-checked with Node's `--check` option.
+
+In non-production mode, the backend logs API method, path, status, response time, and MongoDB command timings. The frontend logs API request timings. Request bodies are not logged by these diagnostics.
 
 ## Deployment notes
 
-- Configure environment variables in the appropriate deployment settings; keep secrets out of the repository and frontend environment.
-- `client/vercel.json` configures the frontend single-page application fallback. `server/vercel.json` configures the API deployment.
-- Update the CORS allowlist in `server/server.js` if the deployed frontend origin changes.
-- Configure Stripe success/cancel URLs and the webhook endpoint for the deployment environment before processing payments.
-- The database name is `greencart`, appended by `server/configs/db.js`.
+- Set server secrets and runtime values in the deployment provider; never expose them as `VITE_*` variables.
+- `client/vercel.json` configures SPA rewrites. `server/vercel.json` configures the API deployment.
+- Update the CORS origin allowlist in `server/server.js` when the frontend domain changes.
+- Configure the Stripe webhook URL and secrets for the deployed API before accepting online payments.
+- The database connection adds the `greencart` database name in `server/configs/db.js`.
