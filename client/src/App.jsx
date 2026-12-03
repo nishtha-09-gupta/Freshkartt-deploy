@@ -18,6 +18,7 @@ import AddProduct from './pages/seller/AddProduct';
 import ProductList from './pages/seller/ProductList';
 import Orders from './pages/seller/Orders';
 import Overview from './pages/seller/Overview';
+import Coupons from './pages/seller/Coupons';
 import Loading from './components/Loading';
 // import ComingSoon from './pages/ComingSoon'; 
 import Refund from "./pages/Refund";
@@ -75,6 +76,7 @@ const App = () => {
             <Route path='add-product' element={<AddProduct/>} />
             <Route path='product-list' element={<ProductList/>} />
             <Route path='orders' element={<Orders/>} />
+            <Route path='coupons' element={<Coupons/>} />
           </Route>
         </Routes>
       </div>

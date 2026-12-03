@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAppContext } from "../../context/AppContext";
 import toast from "react-hot-toast";
-import { Boxes, ClipboardList, LayoutDashboard, LogOut, PackagePlus } from "lucide-react";
+import { Boxes, ClipboardList, LayoutDashboard, LogOut, PackagePlus, TicketPercent } from "lucide-react";
 import { assets } from "../../assets/assets";
 
 const SellerLayout = () => {
@@ -12,6 +12,7 @@ const SellerLayout = () => {
         { name: "Add Product", path: "/seller/add-product", icon: PackagePlus },
         { name: "Product List", path: "/seller/product-list", icon: Boxes },
         { name: "Orders", path: "/seller/orders", icon: ClipboardList },
+        { name: "Coupons", path: "/seller/coupons", icon: TicketPercent },
     ];
 
     const logout = async () => {

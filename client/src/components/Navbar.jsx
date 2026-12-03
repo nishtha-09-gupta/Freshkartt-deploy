@@ -111,6 +111,7 @@ const Navbar = () => {
         <div className="flex flex-col items-start gap-3 p-5 text-sm">
           <NavLink to="/" onClick={() => setOpen(false)}>Home</NavLink>
           <NavLink to="/products" onClick={() => setOpen(false)}>All Product</NavLink>
+          <NavLink to="/offer" onClick={() => setOpen(false)}>Offers &amp; Deals</NavLink>
           {user && <NavLink to="/my-orders" onClick={() => setOpen(false)}>My Orders</NavLink>}
           <NavLink to="/contact" onClick={() => setOpen(false)}>Contact</NavLink>
 

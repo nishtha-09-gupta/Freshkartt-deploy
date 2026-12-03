@@ -62,15 +62,16 @@ const ProductCard = ({ product }) => {
               {!cartItems[product._id] ? (
                 <button
                   onClick={() => addToCart(product._id)}
+                  disabled={product.inStock === false}
                   className="flex items-center justify-center gap-1 sm:gap-2 
                              bg-primary text-white 
                              px-2 sm:px-3 md:px-4 
                              py-1 sm:py-1.5 
                              rounded-full hover:bg-primary-light transition
-                             text-xs sm:text-sm"
+                             text-xs sm:text-sm disabled:cursor-not-allowed disabled:bg-gray-400"
                 >
                   <img src={assets.cart_icon} alt="cart" className="w-3 h-3 sm:w-4 sm:h-4" />
-                  Add
+                  {product.inStock === false ? "Unavailable" : "Add"}
                 </button>
               ) : (
                 <div className="flex items-center gap-1 sm:gap-2 

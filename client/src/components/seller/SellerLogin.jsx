@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
+import { ArrowLeft } from 'lucide-react';
 
 const SellerLogin = () => {
   const { isSeller, setIsSeller, navigate, axios } = useAppContext();
@@ -46,19 +47,19 @@ const SellerLogin = () => {
       
       <button
         onClick={() => navigate('/')}
-        className="absolute top-4 left-4 z-50 bg-primary hover:bg-primary-light text-white px-4 py-2 rounded-md shadow-md transition"
+        className="absolute left-4 top-4 z-50 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-light sm:left-6 sm:top-6"
       >
-        ⬅ Back
+        <ArrowLeft size={17} aria-hidden="true" /> Back
       </button>
 
       
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
+      <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-20">
         <form
           onSubmit={onSubmitHandler}
-          className="bg-white p-8 md:p-10 rounded-xl shadow-xl border border-gray-200 w-full max-w-sm"
+          className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-6 shadow-xl sm:p-8"
         >
           
-          <h2 className="text-3xl font-bold text-center mb-2">
+          <h2 className="mb-2 text-center text-2xl font-bold sm:text-3xl">
             <span className="text-primary">Seller</span> Login
           </h2>
 
@@ -74,7 +75,7 @@ const SellerLogin = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email"
-              className="w-full border border-gray-300 rounded-md p-2 outline-primary focus:ring-2 focus:ring-primary/40"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-primary focus:ring-2 focus:ring-primary/40"
               required
             />
           </div>
@@ -87,7 +88,7 @@ const SellerLogin = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full border border-gray-300 rounded-md p-2 outline-primary focus:ring-2 focus:ring-primary/40"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-primary focus:ring-2 focus:ring-primary/40"
               required
             />
           </div>
@@ -95,7 +96,7 @@ const SellerLogin = () => {
           
           <button
             type="submit"
-            className="w-full py-2 bg-primary text-white font-semibold rounded-lg hover:bg-primary-light transition"
+            className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-white transition hover:bg-primary-light"
           >
             Login
           </button>

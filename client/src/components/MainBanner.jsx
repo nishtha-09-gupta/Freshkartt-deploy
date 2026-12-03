@@ -22,7 +22,7 @@ const MainBanner = () => {
           <Link to="/products" className="group inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 font-medium text-white transition hover:bg-primary-light">
             Shop now <ArrowRight size={17} aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
           </Link>
-          <Link to="/products" className="inline-flex items-center gap-2 rounded-lg border border-[#09725C]/20 bg-white/65 px-6 py-3 font-medium text-[#09725C] transition hover:bg-white">
+          <Link to="/offer" className="inline-flex items-center gap-2 rounded-lg border border-[#09725C]/20 bg-white/65 px-6 py-3 font-medium text-[#09725C] transition hover:bg-white">
             Explore deals <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </div>

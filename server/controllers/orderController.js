@@ -2,32 +2,43 @@ import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import stripe from "stripe"
 import User from "../models/User.js"
+import { getCouponForOrder } from './couponController.js';
+import Coupon from '../models/Coupon.js';
 
 // COD : /api/order/cod
 export const placeOrderCOD = async (req, res)=>{
     try {
-        const { userId, items, address } = req.body;
-        if(!address || items.length === 0){
+        const { userId, items, address, couponCode } = req.body;
+        if(!address || !Array.isArray(items) || items.length === 0){
             return res.json({success: false, message: "Invalid data"})
         }
        
-        const products = await Promise.all(items.map((item) => (
-            Product.findById(item.product).select('offerPrice')
-        )))
+        const validatedCoupon = couponCode ? await getCouponForOrder({ code: couponCode, items, userId }) : null;
+        const products = await Promise.all(items.map((item) => Product.findById(item.product).select('offerPrice inStock')))
+        if (products.some((product) => !product || !product.inStock)) return res.status(400).json({ success: false, message: 'A product in your cart is unavailable.' });
         let amount = products.reduce((sum, product, index) => (
             sum + product.offerPrice * items[index].quantity
         ), 0)
 
-        // Tax Charge (2%)
+        const couponDiscount = validatedCoupon?.discount || 0;
+        amount = Math.max(0, amount - couponDiscount);
         amount += Math.floor(amount * 0.02);
-
-        await Order.create({
+        if (validatedCoupon) {
+            const reservation = await Coupon.findOneAndUpdate({ _id: validatedCoupon.coupon._id, isActive: true, $or: [{ usageLimit: null }, { $expr: { $lt: ['$usageCount', '$usageLimit'] } }] }, { $inc: { usageCount: 1 } }, { new: true });
+            if (!reservation) return res.status(409).json({ success: false, message: 'This coupon has reached its usage limit.' });
+        }
+        try { await Order.create({
             userId,
             items,
             amount,
+            coupon: validatedCoupon?.coupon.code,
+            couponDiscount,
             address,
             paymentType: "COD",
-        });
+        }); } catch (error) {
+            if (validatedCoupon) await Coupon.updateOne({ _id: validatedCoupon.coupon._id, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
+            throw error;
+        }
 
         return res.json({success: true, message: "Order Placed Successfully" })
     } catch (error) {
@@ -38,16 +49,16 @@ export const placeOrderCOD = async (req, res)=>{
 // /api/order/stripe
 export const placeOrderStripe = async (req, res)=>{
     try {
-        const { userId, items, address } = req.body;
+        const { userId, items, address, couponCode } = req.body;
         const {origin} = req.headers;
 
-        if(!address || items.length === 0){
+        if(!address || !Array.isArray(items) || items.length === 0){
             return res.json({success: false, message: "Invalid data"})
         }
 
-        const products = await Promise.all(items.map((item) => (
-            Product.findById(item.product).select('name offerPrice')
-        )))
+        const validatedCoupon = couponCode ? await getCouponForOrder({ code: couponCode, items, userId }) : null;
+        const products = await Promise.all(items.map((item) => Product.findById(item.product).select('name offerPrice inStock')))
+        if (products.some((product) => !product || !product.inStock)) return res.status(400).json({ success: false, message: 'A product in your cart is unavailable.' });
         const productData = products.map((product, index) => ({
             name: product.name,
             price: product.offerPrice,
@@ -55,36 +66,49 @@ export const placeOrderStripe = async (req, res)=>{
         }))
         let amount = productData.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
-        // Tax Charge (2%)
+        const couponDiscount = validatedCoupon?.discount || 0;
+        amount = Math.max(0, amount - couponDiscount);
         amount += Math.floor(amount * 0.02);
 
-       const order =  await Order.create({
-            userId,
-            items,
-            amount,
-            address,
-            paymentType: "Online",
-        });
+        if (validatedCoupon) {
+            const reservation = await Coupon.findOneAndUpdate({ _id: validatedCoupon.coupon._id, isActive: true, $or: [{ usageLimit: null }, { $expr: { $lt: ['$usageCount', '$usageLimit'] } }] }, { $inc: { usageCount: 1 } }, { new: true });
+            if (!reservation) return res.status(409).json({ success: false, message: 'This coupon has reached its usage limit.' });
+        }
+
+       let order;
+       try {
+            order = await Order.create({ userId, items, amount, coupon: validatedCoupon?.coupon.code, couponDiscount, address, paymentType: "Online" });
+       } catch (error) {
+            if (validatedCoupon) await Coupon.updateOne({ _id: validatedCoupon.coupon._id, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
+            throw error;
+       }
 
   
     const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
 
 
-     const line_items = productData.map((item)=>{
+     const rawSubtotal = productData.reduce((sum, item) => sum + item.price * item.quantity, 0);
+     let discountRemaining = couponDiscount;
+     const line_items = productData.map((item, index)=>{
+        const lineSubtotal = item.price * item.quantity;
+        const allocatedDiscount = index === productData.length - 1 ? discountRemaining : Math.min(discountRemaining, rawSubtotal ? couponDiscount * lineSubtotal / rawSubtotal : 0);
+        discountRemaining -= allocatedDiscount;
+        const adjustedUnitAmount = Math.max(0, Math.round((item.price - allocatedDiscount / item.quantity) * 100));
         return {
             price_data: {
                 currency: "usd",
                 product_data:{
                     name: item.name,
                 },
-                unit_amount: Math.floor(item.price + item.price * 0.02)  * 100
+                unit_amount: Math.floor((adjustedUnitAmount / 100) * 1.02 * 100)
             },
             quantity: item.quantity,
         }
      })
 
      // session creation
-     const session = await stripeInstance.checkout.sessions.create({
+     let session;
+     try { session = await stripeInstance.checkout.sessions.create({
         line_items,
         mode: "payment",
         success_url: `${origin}/loader?next=my-orders`,
@@ -93,7 +117,11 @@ export const placeOrderStripe = async (req, res)=>{
             orderId: order._id.toString(),
             userId,
         }
-     })
+     }) } catch (error) {
+        if (validatedCoupon) await Coupon.updateOne({ _id: validatedCoupon.coupon._id, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
+        await Order.findByIdAndDelete(order._id);
+        throw error;
+     }
 
         return res.json({success: true, url: session.url });
     } catch (error) {
@@ -146,7 +174,8 @@ export const stripeWebhooks = async (request, response)=>{
             });
 
             const { orderId } = session.data[0].metadata;
-            await Order.findByIdAndDelete(orderId);
+            const failedOrder = await Order.findByIdAndDelete(orderId).select('coupon');
+            if (failedOrder?.coupon) await Coupon.updateOne({ code: failedOrder.coupon, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
             break;
         }
             
