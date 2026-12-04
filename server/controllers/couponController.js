@@ -35,9 +35,25 @@ const validateCoupon = async ({ code, items, userId }, includeProducts = false) 
 export const listCoupons = async (req, res) => {
     try {
         const now = new Date();
-        const coupons = await Coupon.find({ isActive: true, startDate: { $lte: now }, expiryDate: { $gte: now }, $or: [{ usageLimit: null }, { $expr: { $lt: ['$usageCount', '$usageLimit'] } }] }).select('-eligibleUsers -usageCount').sort({ expiryDate: 1 }).lean();
+        const coupons = await Coupon.find({ isActive: true, startDate: { $lte: now }, expiryDate: { $gte: now }, eligibleUsers: { $size: 0 }, $or: [{ usageLimit: null }, { $expr: { $lt: ['$usageCount', '$usageLimit'] } }] }).select('-eligibleUsers -usageCount').sort({ expiryDate: 1 }).lean();
         return res.json({ success: true, coupons });
     } catch (error) { return res.status(500).json({ success: false, message: 'Unable to load coupons.' }); }
+};
+
+export const listMyCoupons = async (req, res) => {
+    try {
+        const now = new Date();
+        const userId = req.body.userId;
+        const [orders, usedOrders, coupons] = await Promise.all([
+            Order.countDocuments({ userId }),
+            Order.find({ userId, coupon: { $exists: true, $ne: null } }).select('coupon').lean(),
+            Coupon.find({ isActive: true, startDate: { $lte: now }, expiryDate: { $gte: now }, $or: [{ eligibleUsers: { $size: 0 } }, { eligibleUsers: userId }], $and: [{ $or: [{ usageLimit: null }, { $expr: { $lt: ['$usageCount', '$usageLimit'] } }] }] }).select('-eligibleUsers -usageCount').sort({ expiryDate: 1 }).lean(),
+        ]);
+        const usedCounts = new Map();
+        usedOrders.forEach(({ coupon }) => usedCounts.set(coupon, (usedCounts.get(coupon) || 0) + 1));
+        const eligible = coupons.filter(coupon => (usedCounts.get(coupon.code) || 0) < coupon.perUserLimit && !(coupon.isFirstOrderOnly && orders > 0));
+        return res.json({ success: true, coupons: eligible });
+    } catch (error) { return res.status(500).json({ success: false, message: 'Unable to load your coupons.' }); }
 };
 
 export const validateCouponCode = async (req, res) => {

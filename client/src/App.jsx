@@ -26,6 +26,7 @@ import Contact from "./pages/Contact";
 import Faq from "./pages/FAQ";
 import OffersAndDeals from './pages/Offer';
 import BestSeller from './components/BestSeller';
+import CustomerCoupons from './pages/CustomerCoupons';
 
 
 
@@ -61,6 +62,7 @@ const App = () => {
           <Route path="/faq" element={<Faq />} />
           <Route path='/home' element={<Home/>}/>
           <Route path='/offer' element={<OffersAndDeals/>}/>
+          <Route path='/coupons' element={<CustomerCoupons/>}/>
           <Route path='/bestSeller' element={<BestSeller/>}/>
          
 

@@ -184,6 +184,7 @@ Coupon fields include code, description, flat or percentage discount, minimum or
 | `/products/:category` | Products in a category |
 | `/products/:category/:id` | Product details |
 | `/offer` | Offers, coupons, and discounted products |
+| `/coupons` | Public coupons or eligible coupons for the signed-in customer |
 | `/bestSeller` | In-stock product selection |
 | `/cart` | Cart, coupons, and checkout |
 | `/add-address` | Add a delivery address |
@@ -222,6 +223,7 @@ Endpoints are relative to the backend origin. Protected customer endpoints requi
 | `POST` | `/api/address/add` | Customer | Add a delivery address. |
 | `GET` | `/api/address/get` | Customer | List saved delivery addresses. |
 | `GET` | `/api/coupon` | Public | List currently active coupons. |
+| `GET` | `/api/coupon/mine` | Customer | List active coupons eligible for the signed-in customer. |
 | `POST` | `/api/coupon/validate` | Customer | Validate a coupon against cart items. |
 | `POST` | `/api/order/cod` | Customer | Revalidate and place a COD order. |
 | `POST` | `/api/order/stripe` | Customer | Revalidate and create a Stripe Checkout session. |

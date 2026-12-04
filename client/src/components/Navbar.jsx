@@ -44,6 +44,7 @@ const Navbar = () => {
       <div className="hidden sm:flex items-center gap-8">
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/">Home</NavLink>
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/products">All Product</NavLink>
+        <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/coupons">Coupons</NavLink>
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/contact">Contact</NavLink>
 
         <NavLink
@@ -80,9 +81,10 @@ const Navbar = () => {
         ) : (
           <div className="relative group">
             <img src={assets.profile_icon} className="w-10 cursor-pointer" alt="profile" />
-            <ul className="hidden group-hover:block absolute top-10 right-0 bg-white shadow border border-gray-200 py-2.5 w-32 rounded-md text-sm z-50">
-              <li onClick={() => navigate('my-orders')} className="p-1.5 pl-3 hover:bg-primary/10 cursor-pointer">My Orders</li>
-              <li onClick={logout} className="p-1.5 pl-3 hover:bg-primary/10 cursor-pointer">Logout</li>
+            <ul className="hidden group-hover:block absolute top-10 right-0 bg-white shadow border border-gray-200 py-2.5 w-40 rounded-md text-sm z-50">
+              <li onClick={() => navigate('/my-orders')} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">My Orders</li>
+              <li onClick={() => navigate('/coupons')} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">My Coupons</li>
+              <li onClick={logout} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">Logout</li>
             </ul>
           </div>
         )}
@@ -112,6 +114,7 @@ const Navbar = () => {
           <NavLink to="/" onClick={() => setOpen(false)}>Home</NavLink>
           <NavLink to="/products" onClick={() => setOpen(false)}>All Product</NavLink>
           <NavLink to="/offer" onClick={() => setOpen(false)}>Offers &amp; Deals</NavLink>
+          <NavLink to="/coupons" onClick={() => setOpen(false)}>Coupons</NavLink>
           {user && <NavLink to="/my-orders" onClick={() => setOpen(false)}>My Orders</NavLink>}
           <NavLink to="/contact" onClick={() => setOpen(false)}>Contact</NavLink>
 
