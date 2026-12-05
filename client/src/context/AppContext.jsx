@@ -89,16 +89,41 @@ const fetchUser = useCallback(async ()=>{
     }, [])
 
 
-const addToCart = (itemId)=>{
+const addToCart = (itemId, quantity = 1)=>{
+    const product = products.find((item) => item._id === itemId)
+    const amount = Number(quantity)
+    const currentQuantity = Number(cartItems[itemId] || 0)
+    if (!product) return toast.error('This product is no longer available.')
+    if (!product.inStock) return toast.error('This product is out of stock.')
+    if (!Number.isInteger(amount) || amount < 1 || currentQuantity + amount > 99) return toast.error('Choose a valid quantity up to 99 items.')
     let cartData = structuredClone(cartItems);
 
-    if(cartData[itemId]){
-        cartData[itemId] += 1;
-    }else{
-        cartData[itemId] = 1;
-    }
+    cartData[itemId] = currentQuantity + amount;
     setCartItems(cartData);
-    toast.success("Added to Cart")
+    toast.success(amount === 1 ? "Added to Cart" : `${amount} added to Cart`)
+    return true
+}
+
+const addManyToCart = (items = [])=>{
+    const additions = new Map()
+    for (const item of items) {
+        const product = products.find((entry) => entry._id === item.productId)
+        const amount = Number(item.quantity)
+        if (!product) return toast.error('A selected product is no longer available.')
+        if (!product.inStock) return toast.error(`${product.name} is out of stock.`)
+        if (!Number.isInteger(amount) || amount < 1) return toast.error('A selected product has an invalid quantity.')
+        additions.set(item.productId, (additions.get(item.productId) || 0) + amount)
+    }
+    const cartData = structuredClone(cartItems)
+    for (const [itemId, amount] of additions) {
+        const total = Number(cartData[itemId] || 0) + amount
+        if (total > 99) return toast.error('A cart item cannot exceed 99 units.')
+        cartData[itemId] = total
+    }
+    if (!additions.size) return toast.error('This reminder has no products to add.')
+    setCartItems(cartData)
+    toast.success(`${additions.size} product${additions.size === 1 ? '' : 's'} added to Cart`)
+    return true
 }
 
   //updating quantity
@@ -172,7 +197,7 @@ const getCartAmount = () =>{
     },[cartItems, user])
 
     const value = {navigate, user, setUser, setAuthenticatedSession, setIsSeller, isSeller,
-        showUserLogin, setShowUserLogin, products, productsStatus, productsError, currency, addToCart, updateCartItem, removeFromCart, cartItems, searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, setCartItems
+        showUserLogin, setShowUserLogin, products, productsStatus, productsError, currency, addToCart, addManyToCart, updateCartItem, removeFromCart, cartItems, searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, setCartItems
     }
 
     return <AppContext.Provider value={value}>

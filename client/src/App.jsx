@@ -27,6 +27,7 @@ import Faq from "./pages/FAQ";
 import OffersAndDeals from './pages/Offer';
 import BestSeller from './components/BestSeller';
 import CustomerCoupons from './pages/CustomerCoupons';
+import RestockReminders from './pages/RestockReminders';
 
 
 
@@ -63,6 +64,7 @@ const App = () => {
           <Route path='/home' element={<Home/>}/>
           <Route path='/offer' element={<OffersAndDeals/>}/>
           <Route path='/coupons' element={<CustomerCoupons/>}/>
+          <Route path='/restock-reminders' element={<RestockReminders/>}/>
           <Route path='/bestSeller' element={<BestSeller/>}/>
          
 

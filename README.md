@@ -28,6 +28,8 @@ FreshKartt is a full-stack grocery shopping application built with MongoDB, Expr
 - Maintain a shopping cart and save delivery addresses.
 - Place Cash on Delivery orders or continue to Stripe Checkout.
 - Review order history and payment status.
+- Create, edit, pause, and resume restock reminders for catalog products.
+- Receive persistent in-app notifications when a restock is due and add the saved quantity directly to the cart.
 
 ### Offers and coupons
 
@@ -78,7 +80,7 @@ server/
   middlewares/            Customer and seller authorization
   models/                 Mongoose data models
   routes/                 Express API routes
-  scripts/                Optional catalog and coupon seed scripts
+  scripts/                Seed utilities and the scheduled restock processor
   server.js               API startup and route registration
   vercel.json             API deployment configuration
 ```
@@ -163,6 +165,12 @@ Signed-in customer cart changes are synchronized with the backend. The cart summ
 
 COD orders are created through the order API. Online orders use Stripe Checkout; Stripe webhooks update payment state and clear the customer's cart after successful payment. The return page routes customers to their order history.
 
+### Restock reminders and notifications
+
+Signed-in customers can add up to 20 catalog products to one reminder, set an individual quantity for each, and share a schedule (3, 7, 15, 30, or a custom 1–365 days). They can edit, pause/resume, or delete the reminder from `/restock-reminders`. A product cannot belong to multiple reminders for the same customer. Reminders use in-app notifications because this repository has no email delivery service. Due notifications remain in MongoDB until dismissed and include an add-all-to-cart action. Existing single-product reminder records remain supported.
+
+The API process does not run an in-memory scheduler. `server/scripts/processRestockReminders.js` is designed for a separate Render Cron Job that runs every 15 minutes. It claims due reminders with an expiring MongoDB lease, inserts one notification containing the reminder's product list idempotently using a unique reminder/due-date index, and advances the next date only after the notification is persisted. A missed run is picked up by the next run; delivery can be delayed by up to one schedule interval. The top-level `render.yaml` defines this worker separately from the API deployment.
+
 ### Demo catalog
 
 If the live product API is unavailable, the frontend can use its bundled sample catalog for development. The UI labels this as demo data, keeps cart changes local, and disables checkout. Demo products are not live inventory.
@@ -185,6 +193,7 @@ Coupon fields include code, description, flat or percentage discount, minimum or
 | `/products/:category/:id` | Product details |
 | `/offer` | Offers, coupons, and discounted products |
 | `/coupons` | Public coupons or eligible coupons for the signed-in customer |
+| `/restock-reminders` | Manage reminders and view due in-app notifications |
 | `/bestSeller` | In-stock product selection |
 | `/cart` | Cart, coupons, and checkout |
 | `/add-address` | Add a delivery address |
@@ -224,6 +233,14 @@ Endpoints are relative to the backend origin. Protected customer endpoints requi
 | `GET` | `/api/address/get` | Customer | List saved delivery addresses. |
 | `GET` | `/api/coupon` | Public | List currently active coupons. |
 | `GET` | `/api/coupon/mine` | Customer | List active coupons eligible for the signed-in customer. |
+| `GET` | `/api/restock-reminders` | Customer | List the signed-in customer's reminders. |
+| `POST` | `/api/restock-reminders` | Customer | Create a reminder with 1–20 products and per-product quantities. |
+| `PUT` | `/api/restock-reminders/:id` | Customer | Update an owned reminder's products, quantities, or schedule. |
+| `PATCH` | `/api/restock-reminders/:id/toggle` | Customer | Pause or resume an owned reminder. |
+| `DELETE` | `/api/restock-reminders/:id` | Customer | Delete an owned reminder. |
+| `GET` | `/api/restock-reminders/notifications` | Customer | List unread in-app restock notifications. |
+| `PATCH` | `/api/restock-reminders/notifications/:id/read` | Customer | Dismiss an owned notification. |
+| Worker | `npm run reminders:process` | Render Cron Job | Process due reminders and persist in-app notifications. |
 | `POST` | `/api/coupon/validate` | Customer | Validate a coupon against cart items. |
 | `POST` | `/api/order/cod` | Customer | Revalidate and place a COD order. |
 | `POST` | `/api/order/stripe` | Customer | Revalidate and create a Stripe Checkout session. |
@@ -255,6 +272,8 @@ Endpoints are relative to the backend origin. Protected customer endpoints requi
 | `Address` | Customer ID and delivery contact/address fields. |
 | `Order` | Customer, product quantities, amount, coupon code/discount, address, payment type/status, and timestamps. |
 | `Coupon` | Unique code, discount rules, eligibility restrictions, active dates/status, and usage limits/count. |
+| `RestockReminder` | Customer, 1–20 product/quantity entries, shared frequency, next due date, status, and scheduler claim lease. |
+| `RestockNotification` | Idempotent due notification, customer, product snapshots, due date, and read status. |
 
 Mongoose schemas are in `server/models/`. Orders are indexed by customer and creation date, and customer email is unique.
 
@@ -303,6 +322,7 @@ Run server commands from `server/`:
 | --- | --- |
 | `npm start` | Start the Express API. |
 | `npm run server` | Start the API with Nodemon. |
+| `npm run reminders:process` | Run the one-off due reminder worker; requires the configured MongoDB database. |
 
 Neither package currently defines an automated test script. Backend JavaScript files can be syntax-checked with Node's `--check` option.
 
@@ -312,6 +332,7 @@ In non-production mode, the backend logs API method, path, status, response time
 
 - Set server secrets and runtime values in the deployment provider; never expose them as `VITE_*` variables.
 - `client/vercel.json` configures SPA rewrites. `server/vercel.json` configures the API deployment.
+- `render.yaml` defines a separate Render Cron Job for restock notifications. Configure `MONGODB_URI` for that service; Render schedules use UTC. The job can run independently of web-service sleep/restarts. See [Render Cron Jobs](https://render.com/docs/cronjobs) for service setup and pricing (Render applies a minimum monthly charge per Cron Job service).
 - Update the CORS origin allowlist in `server/server.js` when the frontend domain changes.
 - Configure the Stripe webhook URL and secrets for the deployed API before accepting online payments.
 - The database connection adds the `greencart` database name in `server/configs/db.js`.

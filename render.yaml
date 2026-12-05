@@ -1,0 +1,13 @@
+services:
+  - type: cron
+    name: freshkartt-restock-reminders
+    runtime: node
+    rootDir: server
+    schedule: "*/15 * * * *"
+    buildCommand: npm install
+    startCommand: npm run reminders:process
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: NODE_ENV
+        value: production

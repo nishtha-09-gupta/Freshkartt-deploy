@@ -3,9 +3,11 @@ import { NavLink } from 'react-router-dom'
 import { assets } from '../assets/assets'
 import { useAppContext } from '../context/AppContext'
 import toast from 'react-hot-toast'
+import { BellRing } from 'lucide-react'
 
 const Navbar = () => {
   const [open, setOpen] = React.useState(false)
+  const [restockUnreadCount, setRestockUnreadCount] = React.useState(0)
   const {
     user,
     setUser,
@@ -34,6 +36,20 @@ const Navbar = () => {
     if (searchQuery.length > 0) navigate('/products')
   }, [searchQuery, navigate])
 
+  useEffect(() => {
+    if (!user) { setRestockUnreadCount(0); return undefined }
+    let active = true
+    const fetchUnreadCount = async () => {
+      try {
+        const { data } = await axios.get('/api/restock-reminders/notifications')
+        if (active && data.success) setRestockUnreadCount(data.unreadCount || 0)
+      } catch { if (active) setRestockUnreadCount(0) }
+    }
+    fetchUnreadCount()
+    const timer = window.setInterval(fetchUnreadCount, 5 * 60 * 1000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [axios, user])
+
   return (
     <nav className="flex items-center justify-between px-6 md:px-16 lg:px-24 xl:px-32 py-4 bg-[#e8f7f2] shadow-md rounded-b-2xl relative z-50 transition-all">
 
@@ -41,10 +57,13 @@ const Navbar = () => {
         <img className="h-9" src={assets.logo} alt="logo" />
       </NavLink>
 
-      <div className="hidden sm:flex items-center gap-8">
+      <div className="hidden sm:flex items-center gap-4 xl:gap-5 2xl:gap-8">
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/">Home</NavLink>
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/products">All Product</NavLink>
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/coupons">Coupons</NavLink>
+        <NavLink to="/restock-reminders" className="hidden xl:inline-flex items-center gap-1.5 hover:text-primary hover:underline underline-offset-4" aria-label="Restock Reminders" title="Restock Reminders">
+          <BellRing size={16} aria-hidden="true"/> Reminders{restockUnreadCount > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-white">{restockUnreadCount}</span>}
+        </NavLink>
         <NavLink className="hover:text-primary hover:underline underline-offset-4" to="/contact">Contact</NavLink>
 
         <NavLink
@@ -81,9 +100,10 @@ const Navbar = () => {
         ) : (
           <div className="relative group">
             <img src={assets.profile_icon} className="w-10 cursor-pointer" alt="profile" />
-            <ul className="hidden group-hover:block absolute top-10 right-0 bg-white shadow border border-gray-200 py-2.5 w-40 rounded-md text-sm z-50">
+            <ul className="hidden group-hover:block absolute top-10 right-0 bg-white shadow border border-gray-200 py-2.5 w-56 rounded-md text-sm z-50">
               <li onClick={() => navigate('/my-orders')} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">My Orders</li>
               <li onClick={() => navigate('/coupons')} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">My Coupons</li>
+              <li onClick={() => navigate('/restock-reminders')} className="flex items-center justify-between gap-2 p-2 pl-3 hover:bg-primary/10 cursor-pointer"><span className="inline-flex items-center gap-2"><BellRing size={15}/>My Restock Reminders</span>{restockUnreadCount > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-white">{restockUnreadCount}</span>}</li>
               <li onClick={logout} className="p-2 pl-3 hover:bg-primary/10 cursor-pointer">Logout</li>
             </ul>
           </div>
@@ -115,6 +135,7 @@ const Navbar = () => {
           <NavLink to="/products" onClick={() => setOpen(false)}>All Product</NavLink>
           <NavLink to="/offer" onClick={() => setOpen(false)}>Offers &amp; Deals</NavLink>
           <NavLink to="/coupons" onClick={() => setOpen(false)}>Coupons</NavLink>
+          {user && <NavLink to="/restock-reminders" onClick={() => setOpen(false)} className="inline-flex items-center gap-2"><BellRing size={16}/>Restock Reminders{restockUnreadCount > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-white">{restockUnreadCount}</span>}</NavLink>}
           {user && <NavLink to="/my-orders" onClick={() => setOpen(false)}>My Orders</NavLink>}
           <NavLink to="/contact" onClick={() => setOpen(false)}>Contact</NavLink>
 

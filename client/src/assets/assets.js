@@ -151,6 +151,7 @@ export const footerLinks = [
       { text: "Return & Refund Policy", url: "/refund" },
       { text: "Payment Methods", url: "/cart" },
       { text: "Track your Order", url: "/my-orders" },
+      { text: "Restock Reminders", url: "/restock-reminders" },
       { text: "Contact Us", url: "/contact" },
     ],
   }
